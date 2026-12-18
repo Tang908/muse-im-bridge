@@ -1,0 +1,26 @@
+# Runtime state, credentials, and queues
+state/
+inbox/
+outbox/
+processed/
+failed/
+media/
+logs/
+credentials.json
+allowlist.json
+pending_senders.json
+preferences.md
+*.env
+.env*
+
+# Python & virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
