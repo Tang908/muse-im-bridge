@@ -15,11 +15,12 @@
 ## 2. 飞书开放平台准备要点
 
 1. 推荐直接点击飞书开放平台首页的 **「创建飞书 智能体 应用」**，官方会自动预置机器人能力、所需权限与事件配置，创建完直接拿到 `App ID` 和 `App Secret` 即可。
-2. 如果采用空白企业自建应用手动配置，则需开启 **机器人** 能力，开通权限（`im:message.p2p_msg:readonly`、`im:message:send_as_bot`、`im:resource`、`im:message:readonly`），并在 `feishu_bridge.py serve` 连上飞书后，于 **事件与回调** 中选择 **使用长连接接收事件（WebSocket）**、添加 `im.message.receive_v1` 并发布版本。
+2. 如果采用空白企业自建应用手动配置，则需开启 **机器人** 能力，开通权限（`im:message.p2p_msg:readonly`、`im:message:send_as_bot`、`im:resource`、`im:message:readonly`，可选 `im:message.reactions:write_only` 用于已读表情反馈），并在 `feishu_bridge.py serve` 连上飞书后，于 **事件与回调** 中选择 **使用长连接接收事件（WebSocket）**、添加 `im.message.receive_v1` 并发布版本。
+3. 若使用智能体模板后未默认开通 `im:message.reactions:write_only`，桥接会自动降级并在主聊天提醒，随时去后台补开并重新发布版本即可生效。
 
 ---
 
-## 3. `feishu_bridge.py` 必须实现的 4 项关键机制
+## 3. `feishu_bridge.py` 必须实现的 6 项关键机制
 
 ### 3.1 云端代理环境 WebSocket TLS 适配
 - `lark-oapi` 的 WebSocket 客户端默认将代理设为 `proxy=None`（直连），在需要走 `https_proxy` 的云电脑/容器环境里会被透明代理拦截并报 `SSL: WRONG_VERSION_NUMBER`。
@@ -58,6 +59,16 @@
 - 缺少 `state/credentials.json` 时明确报错「未配置凭据，尚未启动」，绝不伪装连通。
 - 日志中对连接票据（`access_key`、`ticket`、`tenant_access_token` 等）统一脱敏打码；若 `App Secret` 曾通过普通聊天窗口传输，建议验收通过后在飞书开放平台重置一次 Secret 并更新本地凭证文件。
 
+### 3.5 Reaction 已读反馈与自动降级
+- 白名单有效单聊消息（非 `/ping`、`/status`）写入 `inbox/` 后，daemon 异步调用飞书 Reaction 接口（`POST /open-apis/im/v1/messages/:message_id/reactions`）给该消息贴上 `THINKING` 表情（飞书合法枚举），给用户秒级「已收到、正在思考」反馈。
+- 普通回复从 `outbox/` 成功送达后，自动撤回该 `THINKING` 表情（撤回失败直接忽略）。
+- **降级保护**：Reaction 属于体验增强，任何调用失败只记一条 `WARN` 日志，绝不阻塞或中断主收发链路；若检测到权限不足，自动在内存中关闭 Reaction、写入状态文件并通过 Hook 在主聊天一次性提示管理员补开 `im:message.reactions:write_only` 权限，避免反复报错刷屏。
+
+### 3.6 出站消息 `uuid` 幂等防重发
+- 每个 `outbox` 任务入队时生成唯一 UUID4 `task_id`。
+- daemon 调用飞书发消息接口（`CreateMessageRequestBody`）时，将 `uuid` 字段传入（长度 ≤ 50 字符），网络抖动重试时由飞书服务端自动去重，杜绝重复消息。
+- 若一条回复拆分为多条出站子消息（如文字 + 图片/音频文件），由 `task_id + 序号 + 类型` 哈希派生确定且唯一的 36 位子消息 `uuid`，既避免冲突又保证重试幂等。
+
 ---
 
 ## 4. 排障速查（飞书专属）
@@ -67,3 +78,5 @@
 - **图片下载失败**：检查是否漏勾 `im:resource` 权限并重新发布。
 - **偶尔断线长时间无响应 / 日志报 `no close frame received or sent`**：检查看门狗日志是否触发 45 秒 socket 断线退出或 `_disconnect()` 8 秒超时重置，核对 `state/heartbeat.json` 更新时间，并确认重连 10s / 心跳 30s 参数未被服务端覆盖。
 - **新进程刚拉起就被 Hook 杀掉（重启死循环）**：确认 daemon 是否在进程启动后、WebSocket 建连前即刻写入初始 `state/heartbeat.json`（`conn_up: false`），避免 Hook 误读上一代进程的过期心跳。
+- **未出现 `THINKING` 思考表情**：检查主聊天或日志是否提示缺少 `im:message.reactions:write_only` 权限；补开权限并重新发布应用版本后重启 daemon 即可恢复（缺失权限期间会自动降级，不影响正常收发）。
+- **快速定位未知故障**：直接运行 `python3 doctor.py` 查看 12 项体检结果（权限、代理、连通性、daemon、看门狗心跳、热 Worker、Hook 与队列积压）。
