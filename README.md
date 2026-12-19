@@ -87,7 +87,7 @@
 ## 仓库目录
 
 - [`AGENTS.md`](AGENTS.md) — 公共核心规范（队列架构、5 秒保活 Hook、常驻热 Worker、安全分级、主动消息预算、用量监控与验收清单）。
-- [`docs/FEISHU.md`](docs/FEISHU.md) — 飞书官方长连接完整实施规范（含代理 TLS 修复、90 秒假活看门狗、首条消息暂存白名单）。
+- [`docs/FEISHU.md`](docs/FEISHU.md) — 飞书官方长连接完整实施规范（含代理 TLS 修复、三层假活看门狗、首条消息暂存白名单）。
 - [`docs/WECHAT.md`](docs/WECHAT.md) — 微信 ClawBot / iLink 备选通道实施规范（含协议要点、语音降级音频文件、第 25 天自动续期）。
 - [`docs/LESSONS_LEARNED.md`](docs/LESSONS_LEARNED.md) — 从微信 iLink 迁移到飞书长连接过程中真实踩过的 9 个典型工程问题与解法。
 - [`preferences.example.md`](preferences.example.md) — 通用个人助手偏好档案模板。
