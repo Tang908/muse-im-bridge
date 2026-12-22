@@ -56,7 +56,7 @@
 请通读仓库中的 AGENTS.md（https://github.com/Tang908/muse-im-bridge/blob/main/AGENTS.md）和飞书通道规范 docs/FEISHU.md（https://github.com/Tang908/muse-im-bridge/blob/main/docs/FEISHU.md），按规范实施飞书长连接桥接。
 
 我已了解能力边界与非官方桥接风险，确认如下偏好：
-1. 时区设置为 Asia/Shanghai，主动消息静默时段为 09:00–22:00。
+1. 时区设置为 Asia/Shanghai，允许主动发送消息的时段为 09:00–22:00。
 2. 开启「常驻热 Worker」（8–14 秒级回复，不介意界面显示忙碌状态）。
 3. 开启「用量提醒」（70% / 85% / 95% 阈值提醒）。
 4. 保持通用个人助手风格（简洁清晰、适合手机阅读；后续通过 preferences.md 自定义）。
@@ -74,7 +74,7 @@
 请通读仓库中的 AGENTS.md（https://github.com/Tang908/muse-im-bridge/blob/main/AGENTS.md）和微信通道规范 docs/WECHAT.md（https://github.com/Tang908/muse-im-bridge/blob/main/docs/WECHAT.md），按规范实施微信 ClawBot 桥接。
 
 我已了解非官方微信通道的静默限流风险与 30 天续期限制，确认如下偏好：
-1. 时区设置为 Asia/Shanghai，主动消息静默时段为 09:00–22:00。
+1. 时区设置为 Asia/Shanghai，允许主动发送消息的时段为 09:00–22:00。
 2. 开启「常驻热 Worker」。
 3. 开启「用量提醒」（70% / 85% / 95%）与第 25 天微信内自动提醒续期流程。
 4. 出站语音自动降级为轻量音频文件卡片。
