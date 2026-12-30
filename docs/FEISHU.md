@@ -20,7 +20,7 @@
 
 ---
 
-## 3. `feishu_bridge.py` 必须实现的 6 项关键机制
+## 3. `feishu_bridge.py` 必须实现的 7 项关键机制
 
 ### 3.1 云端代理环境 WebSocket TLS 适配
 - `lark-oapi` 的 WebSocket 客户端默认将代理设为 `proxy=None`（直连），在需要走 `https_proxy` 的云电脑/容器环境里会被透明代理拦截并报 `SSL: WRONG_VERSION_NUMBER`。
@@ -69,6 +69,13 @@
 - daemon 调用飞书发消息接口（`CreateMessageRequestBody`）时，将 `uuid` 字段传入（长度 ≤ 50 字符），网络抖动重试时由飞书服务端自动去重，杜绝重复消息。
 - 若一条回复拆分为多条出站子消息（如文字 + 图片/音频文件），由 `task_id + 序号 + 类型` 哈希派生确定且唯一的 36 位子消息 `uuid`，既避免冲突又保证重试幂等。
 
+### 3.7 等待超过 120 秒的处理回执
+
+1. 白名单普通消息成功入队时，`Sender.note_queued` 记录会话、消息 ID 和入队时间。合并认领时关联批次，以最早入队时间计时。排除待审批消息及 daemon 直答命令。
+2. daemon 在 outbox 循环中定期调用 `Sender.ack_stale_pending`，即使没有出站文件也要检查。满 120 秒仍未送达正式回复时，向原会话发送「收到，正在处理，稍等一下。」无需等待 Worker 或 Reaction 权限。
+3. 每批最多一次。Worker 提前回执和 daemon 兜底共用持久化标记，发送前原子核对该批仍在等待、且尚未发送或排队回执。重试复用同一回执 UUID，重启后恢复待回复记录。回执不计主动推送，不撤回表情，也不重置停滞计时。
+4. 正式回复送达后，与撤回 `THINKING` 同步清理该批待回复记录，取消未发出的回执。撤回失败不影响清理。仅写入 outbox 时保留待送达记录。
+
 ---
 
 ## 4. 排障速查（飞书专属）
@@ -79,4 +86,5 @@
 - **偶尔断线长时间无响应 / 日志报 `no close frame received or sent`**：检查看门狗日志是否触发 45 秒 socket 断线退出或 `_disconnect()` 8 秒超时重置，核对 `state/heartbeat.json` 更新时间，并确认重连 10s / 心跳 30s 参数未被服务端覆盖。
 - **新进程刚拉起就被 Hook 杀掉（重启死循环）**：确认 daemon 是否在进程启动后、WebSocket 建连前即刻写入初始 `state/heartbeat.json`（`conn_up: false`），避免 Hook 误读上一代进程的过期心跳。
 - **未出现 `THINKING` 思考表情**：检查主聊天或日志是否提示缺少 `im:message.reactions:write_only` 权限；补开权限并重新发布应用版本后重启 daemon 即可恢复（缺失权限期间会自动降级，不影响正常收发）。
-- **快速定位未知故障**：直接运行 `python3 doctor.py` 查看 12 项体检结果（权限、代理、连通性、daemon、看门狗心跳、热 Worker、Hook 与队列积压）。
+- **有表情或回执却没有结果**：先查是否已认领，再查正式回复是否入队。认领满 600 秒无回复，检查 Hook 是否发出 `feishu_worker_stuck` 及主聊天交接记录。已入队则查出站重试与 `failed/`。详见[公共规范](../AGENTS.md)第 4 节。
+- **快速定位未知故障**：运行 `python3 doctor.py` 检查权限、代理、连通性、daemon、看门狗心跳、Worker 处理进度、Hook 与队列积压。

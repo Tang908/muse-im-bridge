@@ -38,6 +38,16 @@
 
 ---
 
+## 长任务反馈与 Worker 轮换
+
+飞书消息入队满 2 分钟仍未送达正式回复时，桥接服务会补发一次处理回执。启用常驻热 Worker 后，Hook 每 5 秒检查处理进度。认领满 10 分钟仍未产出正式回复时，Hook 唤醒 Muse 主聊天核查停滞。每处理 30 轮，主聊天在空闲时安排交接，保留个人偏好和近期对话。
+
+**已有部署需要更新本地脚本和 Hook**。可把下面这段话发给 Muse 主聊天：
+
+```text
+请重新读取 https://github.com/Tang908/muse-im-bridge 的 AGENTS.md 和当前通道规范，保留现有凭据、白名单、偏好及未完成任务。更新认领与回复进度记录、前台等待、保活 Hook、主聊天交接规则和体检脚本。飞书通道还要启用 120 秒一次性处理回执。请按验收清单在隔离环境测试超时、去重和轮换，再验证实际收发，说明哪些项目尚未验证。
+```
+
 ## 快速开始
 
 ### 路径 A：部署飞书长连接（推荐）
@@ -89,7 +99,7 @@
 - [`AGENTS.md`](AGENTS.md) — 公共核心规范（队列架构、5 秒保活 Hook、连发 2 秒防抖合并、常驻热 Worker、`doctor.py` 一键体检、安全分级、主动消息预算与验收清单）。
 - [`docs/FEISHU.md`](docs/FEISHU.md) — 飞书官方长连接完整实施规范（含代理 TLS 修复、三层假活看门狗、Reaction 已读反馈、出站 `uuid` 幂等防重发、首条消息暂存白名单）。
 - [`docs/WECHAT.md`](docs/WECHAT.md) — 微信 ClawBot / iLink 备选通道实施规范（含协议要点、语音降级音频文件、第 25 天自动续期）。
-- [`docs/LESSONS_LEARNED.md`](docs/LESSONS_LEARNED.md) — 从微信 iLink 迁移到飞书长连接过程中真实踩过的 9 个典型工程问题与解法。
+- [`docs/LESSONS_LEARNED.md`](docs/LESSONS_LEARNED.md) — 微信与飞书接入、长连接恢复和 Worker 停滞排查经验。
 - [`preferences.example.md`](preferences.example.md) — 通用个人助手偏好档案模板。
 
 ---
